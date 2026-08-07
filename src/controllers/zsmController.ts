@@ -131,19 +131,24 @@ export const listZsms = async (req: Request, res: Response) => {
     const limit = Number(req.query.limit) || 10;
     const offset = (page - 1) * limit;
 
-    const baseQuery = `SELECT
+    const baseQuery = `
+SELECT
+    u.id,
     u.employee_id,
     u.first_name,
     u.last_name,
+    u.location,
     u.email,
     u.phone,
     u.status,
     u.created_at,
     u.updated_at,
-    ARRAY_AGG(w.name) FILTER (WHERE w.id IS NOT NULL) AS warehouses
+    ARRAY_REMOVE(ARRAY_AGG(w.id), NULL) AS warehouse_ids,
+    ARRAY_REMOVE(ARRAY_AGG(w.name), NULL) AS warehouses
 FROM users u
 LEFT JOIN warehouses w
-    ON u.id = w.zsm_id`;
+ON u.id = w.zsm_id
+`;
 
     const whereCondition = [`role=$1`];
     const queryParams: (string | number)[] = [userRoles.ZSM];

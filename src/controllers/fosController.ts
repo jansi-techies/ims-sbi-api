@@ -77,7 +77,7 @@ export const createFos = async (req: Request, res: Response) => {
 
     const { rows } = await pgClient.query(
       `INSERT INTO users (employee_id, first_name, last_name, email, phone, password, role, created_by, reporting_to, location) 
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, employee_id, first_name, last_name, email, phone, password, role, location, status, created_at, updated_at`,
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id, employee_id, first_name, last_name, email, phone, password, role, location, status, created_at, updated_at`,
       [
         employee_id,
         first_name,
@@ -110,26 +110,48 @@ export const listFosUsers = async (req: Request, res: Response) => {
     const limit = Number(req.query.limit) || 10;
     const offset = (page - 1) * limit;
 
-    const baseQuery = `SELECT employee_id, first_name, last_name, email, phone, status, created_at, updated_at, location FROM users`;
+    const baseQuery = `
+SELECT
+    f.id,
+    f.employee_id,
+    f.first_name,
+    f.last_name,
+    CONCAT(f.first_name,' ',f.last_name) AS name,
+    f.email,
+    f.phone,
+    f.location,
+    f.status,
+    f.reporting_to AS zsm_id,
+    z.employee_id AS zsm_employee_id,
+    CONCAT(z.first_name,' ',z.last_name) AS zsm_name
+FROM users f
+LEFT JOIN users z
+ON f.reporting_to = z.id`;
 
-    const whereCondition = [`role=$1`];
+    const whereCondition = [`f.role=$1`];
     const queryParams: (string | number)[] = [userRoles.FOS];
 
     if (q) {
-      whereCondition.push(`(first_name ILIKE $${queryParams.length + 1} OR last_name ILIKE $${queryParams.length + 1} OR employee_id ILIKE $${queryParams.length + 1}
-            OR email ILIKE $${queryParams.length + 1}
-            OR phone ILIKE $${queryParams.length + 1})
+      whereCondition.push(`(f.first_name ILIKE $${queryParams.length + 1} OR f.last_name ILIKE $${queryParams.length + 1} OR f.employee_id ILIKE $${queryParams.length + 1}
+            OR f.email ILIKE $${queryParams.length + 1}
+            OR f.phone ILIKE $${queryParams.length + 1})
             `);
       queryParams.push(`%${q}%`);
     }
 
     const whereClause = `WHERE ` + whereCondition.join(" AND ");
-    const countQuery = `SELECT COUNT(*) FROM users ${whereClause}`;
-
+    // const countQuery = `SELECT COUNT(*) FROM users ${whereClause}`;
+const countQuery = `
+SELECT COUNT(*)
+FROM users f
+LEFT JOIN users z
+ON f.reporting_to = z.id
+${whereClause}
+`;
     const finalQuery = `
         ${baseQuery} 
         ${whereClause} 
-        ORDER BY updated_at DESC LIMIT $${queryParams.length + 1} 
+        ORDER BY f.updated_at DESC LIMIT $${queryParams.length + 1} 
         OFFSET $${queryParams.length + 2}`;
 
     queryParams.push(limit, offset);

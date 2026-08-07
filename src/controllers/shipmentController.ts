@@ -62,7 +62,6 @@ const parseImeisFromFile = (
  */
 export const createShipment = async (req: Request, res: Response) => {
   try {
-    console.log(req.body);
     const {
       warehouse_id: _warehouse_id,
       dispatch_date: _dispatch_date,
@@ -77,22 +76,15 @@ export const createShipment = async (req: Request, res: Response) => {
     const warehouse_id = _warehouse_id?.trim() || null;
     const dispatch_date = _dispatch_date?.trim() || null;
     const expected_delivery = _expected_delivery?.trim() || null;
+    // These five are supplementary logistics fields — not required to
+    // create the shipment record. Left null if not provided.
     const invoice = _invoice?.trim() || null;
     const awb_number = _awb_number?.trim() || null;
     const vehicle_number = _vehicle_number?.trim() || null;
     const tracking_number = _tracking_number?.trim() || null;
     const tracking_link = _tracking_link?.trim() || null;
 
-    if (
-      !warehouse_id ||
-      !dispatch_date ||
-      !expected_delivery ||
-      !invoice ||
-      !awb_number ||
-      !vehicle_number ||
-      !tracking_number ||
-      !tracking_link
-    ) {
+    if (!warehouse_id || !dispatch_date || !expected_delivery) {
       return res.status(400).json({
         error: "Missing required fields",
       });
@@ -109,10 +101,6 @@ export const createShipment = async (req: Request, res: Response) => {
       return res
         .status(400)
         .json({ error: "Invalid date format: expected YYYY-MM-DD" });
-    }
-
-    if (!validator.isValidUUID(warehouse_id)) {
-      return res.status(400).json({ error: "Invalid warehouse_id format" });
     }
 
     // Verify warehouse exists
@@ -148,12 +136,12 @@ export const createShipment = async (req: Request, res: Response) => {
       imeis = rawImeis.map((i: any) => String(i).trim());
     }
 
-    if (imeis.length === 0) {
-      return res.status(400).json({
-        error:
-          "No IMEIs provided. Send an array or upload a file with an IMEI column.",
-      });
-    }
+    // if (imeis.length === 0) {
+    //   return res.status(400).json({
+    //     error:
+    //       "No IMEIs provided. Send an array or upload a file with an IMEI column.",
+    //   });
+    // }
 
     // --- VALIDATION STEP 1: Check for invalid IMEI format ---
     const invalidImeis: string[] = [];
@@ -235,11 +223,11 @@ export const createShipment = async (req: Request, res: Response) => {
         uniqueImeis.length,
         dispatch_date,
         expected_delivery,
-        invoice?.trim() || null,
-        awb_number?.trim() || null,
-        vehicle_number?.trim() || null,
-        tracking_number?.trim() || null,
-        tracking_link?.trim() || null,
+        invoice,
+        awb_number,
+        vehicle_number,
+        tracking_number,
+        tracking_link,
       ],
     );
 
@@ -313,6 +301,7 @@ export const createShipment = async (req: Request, res: Response) => {
       .json({ error: error?.message || "Something went wrong" });
   }
 };
+
 
 /**
  * GET /shipments
